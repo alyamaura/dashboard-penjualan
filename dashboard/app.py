@@ -9,6 +9,7 @@ Jalankan:  streamlit run dashboard/app.py
 import json
 import os
 import sys
+from html import escape
 
 import numpy as np
 import pandas as pd
@@ -23,17 +24,63 @@ import config  # noqa: E402
 BIRU, MERAH, ABU, HIJAU = "#257de0", "#ec4647", "#b8b8b8", "#008a17"
 SEMUA = "(Semua)"
 NAMA_HARI = {1: "Sen", 2: "Sel", 3: "Rab", 4: "Kam", 5: "Jum", 6: "Sab", 7: "Min"}
-TEMA = dict(template="plotly_white", margin=dict(l=10, r=10, t=50, b=10),
-            font=dict(family="Inter, Segoe UI, sans-serif", size=12),
-            hoverlabel=dict(bgcolor="white"))
+TEMA = dict(
+    template="plotly_white",
+    colorway=[BIRU, "#13a89e", "#f0a33a", MERAH, "#7866d5", "#718096"],
+    margin=dict(l=12, r=16, t=58, b=16),
+    font=dict(family="Inter, Segoe UI, sans-serif", size=12, color="#344054"),
+    title_font=dict(family="Inter, Segoe UI, sans-serif", size=16, color="#172b4d"),
+    paper_bgcolor="rgba(255,255,255,0)",
+    plot_bgcolor="rgba(255,255,255,0)",
+    xaxis=dict(showgrid=True, gridcolor="#edf1f7", zerolinecolor="#dce3ed"),
+    yaxis=dict(showgrid=True, gridcolor="#edf1f7", zerolinecolor="#dce3ed"),
+    hoverlabel=dict(bgcolor="white", bordercolor="#dce3ed", font=dict(color="#172b4d")),
+)
 
 st.set_page_config(page_title="Dashboard Penjualan Nasional", page_icon="📊", layout="wide")
 st.markdown("""
 <style>
-div[data-testid="stMetric"] {background:#f6f8fc;border:1px solid #e1e6f0;border-radius:10px;padding:10px 14px;}
-div[data-testid="stMetricLabel"] p {font-size:0.85rem;color:#555;}
-div[data-testid="stMetricValue"] {font-size:1.55rem;}
-.block-container {padding-top:1.6rem;}
+:root { --ink:#172b4d; --muted:#667085; --line:#e7edf5; --blue:#257de0; }
+.stApp { background:linear-gradient(180deg,#f5f8fd 0%,#fbfcfe 340px,#fbfcfe 100%); }
+.block-container { padding-top:1.35rem; padding-bottom:2.5rem; }
+[data-testid="stHeader"] { background:rgba(245,248,253,.82); }
+[data-testid="stSidebar"] { background:#f0f5fb; border-right:1px solid #e3eaf3; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color:#526178; }
+[data-testid="stSidebar"] h1 { color:var(--ink); font-family:'Segoe UI',sans-serif; font-size:1.25rem; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-testid="stSelectSlider"] { border-radius:10px; }
+.hero { position:relative; overflow:hidden; padding:1.45rem 1.7rem; margin:.1rem 0 1.25rem;
+  border:1px solid #dfe9f6; border-radius:18px;
+  background:linear-gradient(115deg,#fff 0%,#f2f7ff 62%,#e8f4ff 100%);
+  box-shadow:0 10px 28px rgba(32,74,128,.07); }
+.hero:after { content:""; position:absolute; width:210px; height:210px; right:-60px; top:-110px;
+  border:30px solid rgba(37,125,224,.08); border-radius:50%; }
+.hero-kicker { color:#257de0; text-transform:uppercase; letter-spacing:.12em;
+  font-size:.72rem; font-weight:700; margin-bottom:.35rem; }
+.hero h1 { color:#172b4d; font:800 clamp(1.55rem,2.4vw,2.15rem)/1.2 'Segoe UI',sans-serif; margin:0; }
+.hero p { color:#667085; font-size:.94rem; margin:.48rem 0 0; }
+.scope-pill { display:inline-block; margin-top:.85rem; padding:.38rem .72rem; border-radius:999px;
+  background:#e8f1ff; color:#24599b; font-size:.78rem; font-weight:600; }
+div[data-testid="stMetric"] { min-height:112px; background:linear-gradient(145deg,#fff,#f8fbff);
+  border:1px solid #e4ebf4; border-top:3px solid #8bb9f0; border-radius:14px;
+  padding:13px 15px; box-shadow:0 5px 16px rgba(27,55,90,.045); transition:transform .18s ease, box-shadow .18s ease; }
+div[data-testid="stMetric"]:hover { transform:translateY(-2px); box-shadow:0 9px 22px rgba(27,55,90,.09); }
+div[data-testid="stMetricLabel"] p { color:#667085; font-size:.78rem; font-weight:600; }
+div[data-testid="stMetricValue"] { color:#172b4d; font:700 clamp(1.1rem,1.7vw,1.48rem)/1.25 'Segoe UI',sans-serif; }
+div[data-testid="stMetricDelta"] { font-size:.78rem; }
+[data-testid="stTabs"] [role="tablist"] { gap:.45rem; border-bottom:1px solid #e5ebf3; }
+[data-testid="stTabs"] button[role="tab"] { border:1px solid transparent; border-radius:10px 10px 0 0;
+  color:#667085; font-weight:600; padding:.62rem .85rem; }
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+  color:#1e5da8; background:#edf5ff; border-color:#dbe9fb; border-bottom-color:#edf5ff; }
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"] { border-radius:14px; }
+[data-testid="stPlotlyChart"] { background:#fff; border:1px solid #e8edf4; padding:.35rem;
+  box-shadow:0 4px 14px rgba(27,55,90,.035); }
+[data-testid="stDownloadButton"] button { border-radius:10px; border-color:#d8e5f4; }
+@media (max-width: 700px) {
+  .block-container { padding-left:1rem; padding-right:1rem; }
+  .hero { padding:1.15rem 1.2rem; }
+}
 </style>""", unsafe_allow_html=True)
 
 
@@ -153,8 +200,13 @@ st.sidebar.caption("Pembanding KPI = periode sebelumnya dengan panjang yang sama
 lingkup = " · ".join(x for x in [f_prov if f_prov != SEMUA else "Nasional",
                                  f_kat if f_kat != SEMUA else "semua kategori",
                                  f"{b_awal} s.d. {b_akhir}"])
-st.title("📊 Dashboard Penjualan Nasional")
-st.caption(f"Lingkup: **{lingkup}** — data sintetis marketplace, diolah dengan Apache Spark")
+st.markdown(
+    f'<section class="hero"><div class="hero-kicker">Insight penjualan · Apache Spark</div>'
+    f'<h1>📊 Dashboard Penjualan Nasional</h1>'
+    f'<p>Pantau omzet, performa wilayah, logistik, dan perilaku pelanggan dalam satu tampilan.</p>'
+    f'<span class="scope-pill">Lingkup aktif · {escape(lingkup)}</span></section>',
+    unsafe_allow_html=True,
+)
 
 kini = ringkas(pilih_cube(f_prov, f_kat, bulan_aktif))
 lalu = ringkas(pilih_cube(f_prov, f_kat, bulan_lalu)) if bulan_lalu else None
